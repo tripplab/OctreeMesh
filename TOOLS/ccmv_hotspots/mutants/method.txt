@@ -1,0 +1,293 @@
+METHOD: DESIGN OF MATCHED RANDOM-CONTROL GLY MUTANTS OF THE CCMV CAPSID (1CWP)
+================================================================================
+
+Contents
+  1. Purpose
+  2. Starting material
+  3. How a GLY mutant is built
+  4. Audit of the existing MUT1 and MUT2
+  5. Defining the interface
+  6. The candidate pool
+  7. What "matched to MUT1" means (three measurements)
+  8. Selecting the sets
+  9. Results
+ 10. Limitations and assumptions
+ 11. Reproducibility
+
+
+1. PURPOSE
+----------
+MUT1 replaces six conservation-based hotspot residues (PRO99, PHE120, GLU176,
+ARG179, PRO188, VAL189) with GLY in all 180 capsid proteins. MUT2 is the random,
+non-conserved control (GLN40, GLU77, ARG90, VAL133, PHE142, ASP184). A reviewer
+raised two problems with this design: (a) MUT2 removes more material than MUT1
+(31 vs 28 side-chain atoms per protein by the reviewer's count), so differences
+between the two could just reflect mass removed; and (b) MUT2 is a single random
+draw, so there is no estimate of how much the results vary with a different
+selection.
+
+The goal here was therefore to build several additional random controls that are
+non-conserved interface residues but are matched to MUT1 on how much is removed
+and where it is removed, so that any remaining MUT1-vs-control difference cannot
+be attributed to mass or to the amount of interface lost. Two atom budgets were
+requested: 28 side-chain atoms per copy (equal to MUT1) and 25 (less than MUT1).
+Ten sets were produced for each budget (R28_01..R28_10, R25_01..R25_10).
+
+
+2. STARTING MATERIAL
+--------------------
+- WT/1cwp_full.vdb: the full CCMV capsid from VIPERdb (PDB format; 60 copies of
+  an asymmetric unit with chains A, B and C = 180 capsid proteins, plus RNA).
+  Chain A is resolved from residue 42; chains B and C from residue 27.
+  The three chains are the quasi-equivalent copies of the T=3 capsid protein.
+- 1cwp_contacts.csv: the VIPERdb residue-residue contact table. Each row is an
+  ordered residue pair; columns give the interface (e.g. "C1-C10 (I-2)" = a
+  true icosahedral 2-fold contact, "A2-B1 (Q-2)" = a quasi-2-fold contact) in
+  which the pair makes contact.
+
+Note that SS/1cwp_full.vdb is a symlink to the 1ZA7 (salt-stable K42R) structure.
+It was not used here; everything derives from WT/1cwp_full.vdb.
+
+
+3. HOW A GLY MUTANT IS BUILT
+----------------------------
+Tool: mutate_vdb.py (standard-library Python, line based).
+  --mutate tokens are <TYPE><NUMBER> (e.g. PRO99), optionally ":<chain>".
+
+Decisions and reasons:
+  * Keep N, CA, C, O (and OXT where present); delete every other atom of the
+    residue and rename it GLY. Reason: this is a true glycine. Keeping CB (the
+    alternative "remove only beyond CB") would leave a residue named GLY that
+    still has a side-chain atom. This also means a PRO loses its 3 ring atoms
+    (CB, CG, CD) and ALA loses 1 (CB).
+  * Residue type in the file must match the token, otherwise the script stops.
+    This guards against numbering errors (for example HIS172 appears as HIS in
+    the vdb; the contact table spells it HSD).
+  * Every copy is mutated: all 60 copies of chains A, B and C, i.e. 180 proteins.
+  * A requested residue that does not exist in a chain is skipped with a warning,
+    and with --strict it is an error. generate.sh uses --strict.
+  * Output is protein-only: RNA (12,600 atoms) and any HETATM records are dropped,
+    other records are preserved verbatim, TER records that followed dropped
+    atoms are removed. Reason: the mesh pipeline in this study uses
+    protein-only coordinates (the *_ATOMS.vdb files in the run directories).
+  * Original atom serial numbers are kept; deleted atoms leave gaps.
+
+Verification: for MUT1 the script removes 5,040 side-chain atoms (28 x 180) and
+mutates 1,080 residues; the output has 209,400 atoms = 214,440 protein atoms
+in WT minus 5,040.
+
+
+4. AUDIT OF THE EXISTING MUT1 AND MUT2
+--------------------------------------
+Side-chain heavy atoms removed per residue (N, CA, C, O retained):
+
+  MUT1: PRO99 3, PHE120 7, GLU176 5, ARG179 7, PRO188 3, VAL189 3  = 28 per copy
+  MUT2: GLN40 5, GLU77 5, ARG90 7, VAL133 3, PHE142 7, ASP184 4    = 31 per copy
+
+Chain A lacks residue 40 (it starts at 42). GLN40 is therefore mutated only in
+chains B and C, so MUT2 has 1,020 mutations (not 1,080) and removes 5,280 atoms
+(29.33 per protein on average) against 5,040 for MUT1. MUT2 thus removes 240
+atoms (about 5%) more than MUT1, and has 60 fewer mutated residues. This
+confirmed the reviewer's concern, with the correction that the 31-atom figure
+applies to chains B and C only.
+
+This audit is also the reason residues below 42 are excluded from the new
+sets (section 6): every new set mutates exactly 1,080 residues.
+
+
+5. DEFINING THE INTERFACE
+-------------------------
+Step 1 (abandoned): an interface was first estimated directly from the
+coordinates (any atom within 4 A of another subunit, restricted to
+superposition-identified 2-fold dimers). It did not reproduce the paper's own
+selections: PRO99, PHE120, GLN40 and PHE142 were absent.
+
+Step 2: the VIPERdb contact table was inspected instead. Findings:
+  * The column the instructions called "C1-C7" is labelled (I-3), a 3-fold. The
+    true 2-fold column is "C1-C10 (I-2)" and the quasi-2-fold is "A2-B1 (Q-2)".
+    C1-C10 was used (confirmed by the user).
+  * Only four of the six hotspots (GLU176, ARG179, PRO188, VAL189) are in a
+    2-fold interface. PRO99 and PHE120 appear only in "A1-A2 (I-5)" (pentamer)
+    and "B1-C2 / B1-C10 (Q-6)" (quasi-6-fold) columns.
+  * The same applies to the paper's MUT2: GLN40 is only in the quasi-6-fold
+    columns and PHE142 only in quasi-3-fold ones; four of six (GLU77, ARG90,
+    VAL133, ASP184) are 2-fold residues. The manuscript's statement that both
+    sets come from "the same 2-fold dimer interface" therefore does not hold for
+    either set as built.
+
+Step 3 (decision): because all six hotspots must be inside the reference
+interface for MUT1 to be a valid target, the interface was defined as the union
+of the 2-fold columns (C1-C10, A2-B1), the pentamer column (A1-A2) and the
+quasi-6-fold columns (B1-C2, B1-C10): 60 residues. A 2-fold-only definition
+(29 residues; 22 after exclusions) was also evaluated for comparison but not
+used for the final sets.
+
+
+6. THE CANDIDATE POOL
+---------------------
+From the 60 interface residues, removed:
+  * the six MUT1 hotspots (the hotspots are taken to be the complete set of
+    conserved interface residues, so every other interface residue is treated as
+    non-conserved; no sequence alignment was available in this work to verify it),
+  * residues below 42 (ILE36, SER38, GLY41, etc.), which are absent in chain A,
+  * GLY (a GLY->GLY "mutation" removes nothing).
+Result: 40 candidate residues (side-chain atom counts in parentheses):
+  LYS42(5) ALA43(1) ILE44(4) ALA46(1) SER51(2) VAL52(3) LYS54(5) LYS65(5)
+  THR67(3) GLU77(5) ARG90(7) LEU92(4) TRP94(10) LEU98(4) SER100(2) LYS106(5)
+  ALA117(1) GLN121(5) VAL122(3) LEU124(4) ALA125(1) LYS131(5) ASP132(4)
+  VAL133(3) ALA135(1) ALA136(1) MET137(4) PRO139(3) GLU140(5) TYR159(8)
+  ILE170(4) HIS172(6) GLU174(5) PHE182(7) ASP183(4) ASP184(4) SER185(2)
+  PHE186(7) THR187(3) TYR190(8)
+PHE142, a residue of the paper's MUT2, is not in the interface under this
+definition and is therefore not in the pool.
+
+
+7. WHAT "MATCHED TO MUT1" MEANS (THREE MEASUREMENTS)
+----------------------------------------------------
+Matching on atom count alone is a crude proxy: two sets with the same count can
+differ in how many contacts they sever and how buried the residues are. The
+audit in section 4 showed this directly (see section 9). Three more
+quantities were therefore matched, all computed from the coordinates of
+WT/1cwp_full.vdb on one representative copy of each of chains A, B and C
+(copies are symmetry-identical, so per-asymmetric-unit totals scale by 60).
+
+(a) Atoms removed: side-chain heavy atoms per copy (exact: 28 or 25).
+
+(b) Contacts lost: the number of heavy-atom pairs within 4.0 A between a
+    side-chain atom that the mutation deletes and an atom of a different protein
+    subunit. Counted separately by interface type:
+      2-fold      neighbour subunit related by about 180 degrees
+                  (A-B quasi-2-fold; C-C' true 2-fold)
+      pentamer    A-A neighbour, about 72 degrees
+      quasi-6     B-C neighbour, about 60 degrees
+    The type of each neighbouring subunit was determined geometrically, by the
+    CA superposition rotation angle between the central subunit and the
+    neighbour, and checked against the contact table's column names. The
+    angles separate cleanly (179-180, 72, 59-61 degrees; other neighbours
+    at 115-125 degrees are the quasi-3-fold ones and are not counted).
+    "Union" = 2-fold + pentamer + quasi-6. Contacts to RNA and intra-subunit
+    contacts are not counted.
+
+(c) Burial: side-chain solvent-accessible surface area (Shrake-Rupley, 200
+    points per atom, 1.4 A probe, heavy atoms only, van der Waals radii
+    C 1.70, N 1.55, O 1.52, S 1.80, P 1.80 A) of the subunit in isolation minus
+    that inside the full capsid (all other protein subunits and RNA as
+    occluders). This is the area buried by assembly (A^2). Whole-residue
+    relative accessibility (rSASA, using theoretical maxima from Tien et al.
+    2013) was also computed for the audit.
+
+MUT1 targets, per asymmetric unit (A+B+C):
+  84 atoms (28 per copy); 2-fold contacts 28; pentamer 14; quasi-6 25;
+  union 67; buried 902 A^2 (68% of the isolated side-chain area).
+
+
+8. SELECTING THE SETS
+---------------------
+1. Enumerate all C(40,6) = 3,838,380 six-residue subsets of the pool.
+2. Keep those with exactly 28 side-chain atoms per copy (232,867 sets) or
+   exactly 25 (305,669 sets).
+3. Keep those within +/-10% of MUT1 on ALL THREE of: union contacts (67),
+   2-fold contacts (28) and buried area (902 A^2). This leaves 534 sets at
+   28 atoms and 414 sets at 25 atoms. (The 25-atom sets are compared with
+   MUT1's own contact and area values, not scaled down; "less mass but the
+   same interface loss" is the point of that arm.)
+   For reference, with a +/-20% tolerance the counts are 4,992 and 4,899.
+4. From each group choose 10 sets that overlap as little as possible: start from
+   one random set, then repeatedly add, from a random sample of 400 remaining
+   candidates, the one whose largest overlap with the sets already chosen is
+   smallest (ties broken by how often its residues were already used).
+   Random generator: Python random.Random(2026).
+   Result: no two sets within a group share more than 2 residues; the 10 sets
+   use 32 (28-atom group) and 29 (25-atom group) distinct residues.
+
+Reasons for the choices:
+  * +/-10% is an arbitrary but conservative tolerance; it still leaves hundreds
+    of candidates per budget, so tightening it further is possible if needed.
+  * Spreading the sets over different residues makes the ten controls
+    independent draws, which is what the reviewer's request for "different
+    selections" calls for; picking 10 near-duplicates would not.
+  * Exact enumeration was used (not stochastic search) so that the number of
+    admissible sets is known and the choice is auditable.
+
+
+9. RESULTS
+----------
+random_sets_vs_mut1.csv (same directory) lists MUT1, the paper's MUT2 and all 20
+new sets with atoms per copy, 2-fold / pentamer / quasi-6 / union contacts,
+buried area and the percentage deviation from MUT1.
+
+Main observations:
+  * All 20 new sets are within +/-10% of MUT1 on union contacts, 2-fold
+    contacts and buried area (2-fold contacts 26-30 vs 28; union 61-73 vs 67;
+    buried 818-943 vs 902 A^2). Most sets sit 2-9% below MUT1 on buried area.
+  * The split of union contacts between pentamer and quasi-6 interfaces was
+    NOT constrained and varies (pentamer 4-24 vs 14; quasi-6 12-29 vs 25).
+  * The paper's MUT2 matches MUT1 only on union contacts (67 each). It removes
+    29 atoms per copy against 28, loses 118% more 2-fold contacts (61 vs 28),
+    has no pentamer contacts (0 vs 14) and buries 27% less area. MUT2 is
+    therefore not a size- or location-matched control; the new sets are.
+  * Each set mutates 1,080 residues (all candidates exist in chains A, B, C).
+
+
+10. LIMITATIONS AND ASSUMPTIONS
+-------------------------------
+  * "Non-conserved" is assumed: any interface residue other than the six
+    hotspots is treated as non-conserved. No conservation data were used.
+  * Contacts use a single 4 A heavy-atom cutoff on one copy per chain. The
+    VIPERdb table counts some charged contacts at longer range (for example
+    GLU176 and ARG90 with RNA, at 4-7 A in the coordinates), and my RNA contact
+    count is zero by construction. It includes backbone atoms, whereas I count
+    only deleted side-chain atoms, so counts are comparable but not equal
+    (ARG179: 3 table pairs vs 2 partner residues per chain here).
+  * Surface area uses heavy atoms only, a 1.4 A probe, and treats RNA as
+    occluding. It is a geometric proxy for burial, not an energy.
+  * Matching is on structural proxies only (atoms, contacts, buried area). It
+    says nothing about mechanical response, and the FEM model treats all
+    material as homogeneous, so what differs between mutants is geometry and
+    connectivity, not chemistry.
+  * The quasi-3-fold contacts, backbone-side-chain contacts and intra-subunit
+    contacts are not matched.
+  * The 10-per-budget choice is a diversity-driven selection, not a uniform
+    random sample of the admissible sets.
+  * Residues below 42 are excluded for consistency with chain A; this limits
+    the pool and drops some interface residues (ILE36, SER38, GLN40).
+  * PHE142 (a paper MUT2 residue) is outside the interface used here.
+
+
+11. REPRODUCIBILITY
+-------------------
+Inputs (md5):
+  WT/1cwp_full.vdb                  73711775e26eb4119be1ae686b74c6e0
+  1cwp_contacts.csv                 56caa3a16ffd62e3c8732a6761f3a154
+Tools:
+  mutate_vdb.py                     c94df8c56b4379e807fe16117bee3d57
+  mutants/generate.sh               3c2d49d7c8860f311bd038c9de7446f8
+  mutants/random_sets_vs_mut1.csv   167f82fa4fcac64e3e41fdbcb193e90a
+  mutants/select_controls.py        ad9e500ed6a6d6075d80ba5b5d9aba92
+Environment: Python 3.12.3, numpy 1.26.4, scipy 1.11.4 (the mutation tool and
+generate.sh need only the Python standard library and bash).
+
+To regenerate the mutant files from the table:
+    cd mutants && ./generate.sh        (-n dry run, -f overwrite)
+Each output is mutants/<set>/1cwp_full.vdb with a mutate.log; the script checks
+that every set mutates exactly 1,080 residues.
+
+Selection analysis (sections 5-8): mutants/select_controls.py runs the whole
+chain in one step (structure parsing, neighbour classification, pool
+construction, contact and burial measurement, enumeration, filtering and
+seeded selection) and writes the table:
+    cd mutants
+    python3 select_controls.py --vdb ../WT/1cwp_full.vdb \
+        --contacts ../1cwp_contacts.csv --out random_sets_vs_mut1.csv
+It takes about 10 seconds and needs numpy and scipy. All parameters in sections
+5-8 are command-line options with the values used here as defaults
+(--cutoff 4.0, --tol 0.10, --atoms 28 25, --nsets 10, --seed 2026,
+--sample 400, --hotspots, --paper-control). The script logs the pool size, the
+number of admissible sets per budget (534 and 414) and the selection summary
+to stderr. Its output was checked to be byte-identical to the table produced
+earlier by the exploratory scripts, so random_sets_vs_mut1.csv can be
+regenerated from the two input files alone.
+
+The two stages are separate on purpose: select_controls.py decides WHICH
+residues form each set (writing the table); generate.sh then turns the table
+into mutant .vdb files with mutate_vdb.py.
