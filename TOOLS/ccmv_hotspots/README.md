@@ -102,11 +102,6 @@ In each `capsim_config.sh` set `cone=76.40` (the default is 15.00) and keep
 `load_ele=0.00`, `Young=0.0193` (193 MPa), `T=3`, `VDW=1` and `ref_lev=5`.
 The resolution in this file is replaced by the `--res` option below.
 
-`run_capsim.sh` must write the back-rotated PDB from the matrix in the run
-folder: on the `apply-matrix.awk` line of step 5, use
-`${RUN_DIR}/rotate_Z2F.mtx`, not `${SCRIPT_DIR}/rotate_Z2F.mtx`. Otherwise all
-coordinates in `*_back.pdb` are zero.
-
 ## 4. Simulations
 
 In each structure folder:
