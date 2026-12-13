@@ -627,7 +627,7 @@ if should_run 5; then
     echo "[Step $current_display_step/$TOTAL_STEPS] rotate_back..."
     if [[ ! -f "${CHECKPOINT_DIR}/step5_done" ]] || [[ ! -f "$PDB_back" ]]; then
         step_start="$(now_epoch)"
-        "${BIN}/apply-matrix.awk" "${PDB_results}" "${SCRIPT_DIR}/rotate_Z2F.mtx" > "${PDB_back}"
+        "${BIN}/apply-matrix.awk" "${PDB_results}" "${RUN_DIR}/rotate_Z2F.mtx" > "${PDB_back}"
         step_rc=$?
         step_elapsed="$(elapsed_seconds "$step_start" "$(now_epoch)")"
         if [[ $step_rc -eq 0 ]]; then
